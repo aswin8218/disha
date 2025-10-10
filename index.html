@@ -11,7 +11,7 @@
         /* --- Global Styles --- */
         :root {
             --primary-color: #007bff;
-            --secondary-color: #2c3e50;
+            --secondary-color: #6c757d;
             --background-color: #f4f4f9;
             --card-bg-color: #ffffff;
             --font-family: 'Poppins', sans-serif;
@@ -34,12 +34,13 @@
             border: none;
             cursor: pointer;
             transition: all 0.3s ease;
+            margin: 5px;
         }
         button:hover:not(:disabled) {
             transform: translateY(-2px);
             box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
         }
-        h1, h2, h3 { font-weight: 700; }
+        h1, h2, h3 { font-weight: 700; color: #343a40; }
 
         /* --- Screen Management --- */
         .screen {
@@ -89,7 +90,6 @@
         .form-group { margin-bottom: 10px; }
         .form-group label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9rem; }
         .form-group input { width: 100%; padding: 8px; border-radius: 5px; border: 1px solid #ddd; }
-        .setup-actions button { margin: 5px; }
         #start-game-btn { background-color: var(--primary-color); color: white; }
         #add-actor-btn { background-color: #2ecc71; color: white; }
 
@@ -117,6 +117,7 @@
         /* --- End Screen --- */
         #end-screen .card p { margin: 20px 0; font-size: 1.2rem; }
         #play-again-btn { background-color: var(--primary-color); color: white; }
+        #start-new-game-btn { background-color: var(--secondary-color); color: white; }
     </style>
 </head>
 <body>
@@ -157,7 +158,8 @@
         <div class="card">
             <h1>Quiz Complete!</h1>
             <p>You've identified all the actors.</p>
-            <button id="play-again-btn">Play Again</button>
+            <button id="play-again-btn">Play Again (Same Actors)</button>
+            <button id="start-new-game-btn">Start New Game (Upload New)</button>
         </div>
     </div>
 
@@ -180,9 +182,10 @@
             const nextBtn = document.getElementById('next-btn');
 
             const playAgainBtn = document.getElementById('play-again-btn');
+            const startNewGameBtn = document.getElementById('start-new-game-btn'); // New button
 
             // --- Game State ---
-            let actors = [];
+            let actors = []; // This array will now persist between rounds
             let gameQueue = [];
             let currentActor = null;
             let actorIdCounter = 0;
@@ -213,7 +216,7 @@
             addActorBtn.addEventListener('click', addActorInputGroup);
 
             startGameBtn.addEventListener('click', () => {
-                actors = [];
+                const newActors = [];
                 const inputGroups = actorUploadContainer.querySelectorAll('.actor-input-group');
                 let allValid = true;
 
@@ -223,7 +226,7 @@
                     const fullFile = group.querySelector('.full-image-input').files[0];
 
                     if (name && eyeFile && fullFile) {
-                        actors.push({
+                        newActors.push({
                             name: name,
                             eyeImgSrc: URL.createObjectURL(eyeFile),
                             fullImgSrc: URL.createObjectURL(fullFile)
@@ -233,13 +236,13 @@
                     }
                 });
 
-                if (!allValid || actors.length === 0) {
+                if (!allValid || newActors.length === 0) {
                     alert('Please fill out all fields for at least one actor.');
                     return;
                 }
                 
-                // Start the game
-                gameQueue = [...actors].sort(() => Math.random() - 0.5); // Shuffle the array
+                actors = newActors; // Save the successfully uploaded actors
+                gameQueue = [...actors].sort(() => Math.random() - 0.5);
                 showNextActor();
                 setupScreen.classList.remove('active');
                 gameScreen.classList.add('active');
@@ -248,27 +251,20 @@
             // --- Game Logic ---
             function showNextActor() {
                 if (gameQueue.length === 0) {
-                    // Game is over
                     gameScreen.classList.remove('active');
                     endScreen.classList.add('active');
                     return;
                 }
-
                 currentActor = gameQueue.pop();
-
-                // Reset view
                 answerSection.classList.add('hidden');
                 showAnswerBtn.classList.remove('hidden');
                 nextBtn.classList.add('hidden');
-
-                // Set new eye image
                 eyeImageDisplay.src = currentActor.eyeImgSrc;
             }
 
             showAnswerBtn.addEventListener('click', () => {
                 actorImageDisplay.src = currentActor.fullImgSrc;
                 actorNameDisplay.textContent = currentActor.name;
-                
                 answerSection.classList.remove('hidden');
                 showAnswerBtn.classList.add('hidden');
                 nextBtn.classList.remove('hidden');
@@ -276,11 +272,23 @@
 
             nextBtn.addEventListener('click', showNextActor);
 
-            // --- End Screen Logic ---
+            // --- End Screen Logic (FIXED) ---
             playAgainBtn.addEventListener('click', () => {
-                // Reset setup screen for a new game
+                // Restart the game with the SAME actors.
+                gameQueue = [...actors].sort(() => Math.random() - 0.5); // Re-shuffle the actors
+                showNextActor(); // Show the first actor
+                
+                // Transition from the end screen back to the game screen
+                endScreen.classList.remove('active');
+                gameScreen.classList.add('active');
+            });
+            
+            startNewGameBtn.addEventListener('click', () => {
+                // Go back to the setup screen to upload NEW actors.
+                // This clears everything, including the old temporary image URLs.
                 actorUploadContainer.innerHTML = '';
                 actorIdCounter = 0;
+                actors = []; // Clear the master actor list
                 addActorInputGroup();
 
                 endScreen.classList.remove('active');
@@ -288,7 +296,7 @@
             });
             
             // --- Initial State ---
-            addActorInputGroup(); // Start with one actor input group ready
+            addActorInputGroup();
         });
     </script>
 </body>
